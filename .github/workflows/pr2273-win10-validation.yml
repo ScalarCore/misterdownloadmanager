@@ -1,0 +1,39 @@
+name: Build PR 2273 for Windows visual verification
+on:
+  push:
+    branches: [pr-2273-win10-validation]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Use a short Cargo directory
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          "CARGO_HOME=D:\cargo-mdm" >> $env:GITHUB_ENV
+          "CARGO_TARGET_DIR=D:\target-mdm" >> $env:GITHUB_ENV
+          "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> $env:GITHUB_ENV
+      - uses: ./.github/actions/nasm
+      - name: Build the application
+        shell: pwsh
+        run: |
+          cargo fmt --all --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked -p mdm-app --bin misterdownloadmanager --no-default-features
+          exit $LASTEXITCODE
+      - name: Package executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr2273-win10-build
+          path: D:\target-mdm\debug\misterdownloadmanager.exe
+          if-no-files-found: error
+          retention-days: 7
